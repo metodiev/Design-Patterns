@@ -1,6 +1,77 @@
 # State Pattern
 
+## Intent
+
+Allow an object to alter its behavior when its internal state changes. The object will appear to change its class.
+
 The State Pattern is a behavioral software design pattern that allows an object to alter its behavior when its internal state changes.
+
+## Structure
+
+```mermaid
+classDiagram
+    class VendingMachine {
+        -VendingState state
+        +setState(VendingState state) void
+        +insertMoney(int amount) void
+        +selectProduct() void
+        +dispense() void
+    }
+    class VendingState {
+        <<interface>>
+        +insertMoney(VendingMachine machine, int amount) void
+        +selectProduct(VendingMachine machine) void
+        +dispense(VendingMachine machine) void
+    }
+    class IdleState {
+        +insertMoney(VendingMachine machine, int amount) void
+        +selectProduct(VendingMachine machine) void
+        +dispense(VendingMachine machine) void
+    }
+    class HasMoneyState {
+        +insertMoney(VendingMachine machine, int amount) void
+        +selectProduct(VendingMachine machine) void
+        +dispense(VendingMachine machine) void
+    }
+    class DispensingState {
+        +insertMoney(VendingMachine machine, int amount) void
+        +selectProduct(VendingMachine machine) void
+        +dispense(VendingMachine machine) void
+    }
+    VendingMachine --> VendingState : current state
+    VendingState <|.. IdleState
+    VendingState <|.. HasMoneyState
+    VendingState <|.. DispensingState
+    IdleState ..> HasMoneyState : transitions to
+    HasMoneyState ..> DispensingState : transitions to
+    DispensingState ..> IdleState : transitions to
+```
+
+```mermaid
+stateDiagram-v2
+    [*] --> IdleState
+    IdleState --> HasMoneyState : insertMoney(amount)
+    HasMoneyState --> DispensingState : selectProduct()
+    DispensingState --> IdleState : dispense()
+    IdleState --> IdleState : selectProduct() rejected
+    HasMoneyState --> HasMoneyState : insertMoney() adds money
+```
+
+```mermaid
+sequenceDiagram
+    participant Client
+    participant Machine as VendingMachine
+    participant State as IdleState
+    participant Next as HasMoneyState
+    Client->>Machine: insertMoney(100)
+    Machine->>State: insertMoney(this, 100)
+    State->>Machine: setState(new HasMoneyState())
+    Client->>Machine: selectProduct()
+    Machine->>Next: selectProduct(this)
+    Next->>Machine: setState(new DispensingState())
+    Client->>Machine: dispense()
+    Machine-->>Client: product dispensed
+```
 
 
 Example the toaster state:
@@ -17,13 +88,14 @@ When to use:
 a. Look for many if-else statements that change behaviour of the object.
 2. Use it when you have a number of rules that act on an object based on the object;s state, especially when modeling real-world workflows.
 
-When not to use: 
-1. If the state transitions are very simple and infrequent it might not be advatageous to use the sate pattern as it would add unnecessary complexity
+When not to use:
+1. If the state transitions are very simple and infrequent, it might not be advantageous to use the State pattern as it would add unnecessary complexity.
 
-Pros:
-1. State pattern reduces/minimizes conditional complexity by removing bulky and hard to maintain if-then-else or switch-case statement logic.
-2. You are able to introduce new states withoud changing the existing state classes or the Context. This follows the Open/Closed Principle.
-3. All the code related to a specific state is in its own separate class. This follows the Single Responsibility Principle
+## Pros
+
+1. The State pattern reduces/minimizes conditional complexity by removing bulky and hard to maintain if-then-else or switch-case statement logic.
+2. You are able to introduce new states without changing the existing state classes or the Context. This follows the Open/Closed Principle.
+3. All the code related to a specific state is in its own separate class. This follows the Single Responsibility Principle.
 
 Cons:
 1. The State pattern can require a lot of code to be written which grows in complexity as more states are modelled,
@@ -168,10 +240,17 @@ public class Main {
 }
 ```
 
-What is doing above code:
+What the code above does:
 
 | State      | Behavior           |
 | ---------- | ------------------ |
 | Idle       | only accepts money |
 | HasMoney   | allows selection   |
 | Dispensing | only dispenses     |
+
+## Related Patterns
+
+- **Strategy** also delegates behavior to helper objects, but Strategy objects are independent of each other and are usually selected by the client.
+- **State** objects can be implemented as **Singletons** when they have no instance data.
+- **Observer** can be combined with State so that observers are notified when a state transition occurs.
+- **Flyweight** can share stateless State objects to reduce memory usage.

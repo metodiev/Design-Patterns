@@ -1,28 +1,89 @@
+# Adapter Pattern
 
-## Adapter Pattern
+Adapter is a structural design pattern which is used to convert the interface contract of one class to be compatible with another.
 
- Adapter is a structural design pattern which is used to convert the interface contract of one class to be compatible with another.
+This "conversion" can take two different elements into account:
 
- This 'conversion' can take two different elements into account
- 1. Adapter can convert source data into formats that the client can understand.
- 2. Adapter can also help objects with different (or incompatible) interfaces collaborate
-  example:
-    Legacy Rectangle has (x, y, w, h)       Interface adapter accept the legacy variables and call the new Rectangle interface -> (x, y, w, h -> )Interface -> x1, y1, x2, y2  finally the interface call the Rectangle Interface -> Rectangle (x1, y1, x2, y2)
+1. The Adapter can convert source data into formats that the client can understand.
+2. The Adapter can help objects with different (or incompatible) interfaces collaborate.
 
+For example, a legacy `Rectangle` may be described with `(x, y, width, height)`, while the new interface expects `(x1, y1, x2, y2)`. The Adapter receives the legacy values, converts them, and calls the new `Rectangle` interface.
 
-## When to use:
-1. Use the Adapter pattern when you have an existing class or contract that you would to reuse , but its interface isn't compatible with the rest of your code.
+## Intent
 
-## When not to use:
+Convert the interface of a class into another interface the client expects. Adapter lets classes work together that otherwise could not because of incompatible interfaces.
 
-1. When your system is very time-sensitive since 'waping' the Adaptee creates a but of an overhead as it creates an extra call layer,
+## Structure
 
-Pros: 
+```mermaid
+classDiagram
+    class Client
+    class Target {
+        <<interface>>
+        +request() void
+    }
+    class Adapter {
+        -Adaptee adaptee
+        +request() void
+    }
+    class Adaptee {
+        +specificRequest() void
+    }
+    Client --> Target : uses
+    Target <|.. Adapter
+    Adapter --> Adaptee : delegates to
+```
+
+```mermaid
+sequenceDiagram
+    participant Client
+    participant Adapter
+    participant Adaptee as LegacyPaymentService
+    Client->>Adapter: pay(100.0)
+    Adapter->>Adaptee: makePayment(100.0)
+    Adaptee-->>Adapter: legacy payment result
+    Adapter-->>Client: payment completed
+```
+
+### Object Adapter vs Class Adapter
+
+The diagram above shows an **object adapter**, which uses composition. A **class adapter** uses multiple inheritance (rare in Java, where only one class can be extended, though interfaces can be implemented):
+
+```mermaid
+classDiagram
+    class Target {
+        <<interface>>
+        +request() void
+    }
+    class ClassAdapter {
+        +request() void
+    }
+    class Adaptee {
+        +specificRequest() void
+    }
+    Target <|.. ClassAdapter : implements
+    Adaptee <|-- ClassAdapter : extends
+```
+
+## When to use
+
+1. Use the Adapter pattern when you have an existing class or contract that you want to reuse, but its interface isn't compatible with the rest of your code.
+2. Use it when integrating third-party libraries, legacy code, or external services without polluting your domain model.
+
+## When not to use
+
+1. When your system is very time-sensitive, because wrapping the Adaptee creates an extra call layer and adds a small overhead.
+2. When you control both interfaces and can simply refactor them to match.
+
+## Pros
+
 1. You can separate data conversion code from the main business logic of your application. This follows the Single Responsibility Principle.
-2. You can introduce Adapters into your code without breaking any existing client code. This follows the open/Closed Principle.
+2. You can introduce Adapters into your code without breaking any existing client code. This follows the Open/Closed Principle.
 
-Cons:
-1. The Adapter pattern can increase the overall complexity of your code since you introduce a set of new interfaces and classes
+## Cons
+
+1. The Adapter pattern can increase the overall complexity of your code since you introduce new interfaces and classes.
+2. In some languages, extra indirection can make debugging slightly harder.
 
 
 ## Code
@@ -81,6 +142,29 @@ public class Main {
 ```
 
 
+
+## Payment Example Structure
+
+```mermaid
+classDiagram
+    class Main
+    class PaymentProcessor {
+        <<interface>>
+        +pay(double amount) void
+    }
+    class PaymentAdapter {
+        -LegacyPaymentService legacyService
+        +PaymentAdapter(LegacyPaymentService legacyService)
+        +pay(double amount) void
+    }
+    class LegacyPaymentService {
+        +makePayment(double value) void
+    }
+    Main ..> PaymentProcessor : uses
+    Main ..> LegacyPaymentService : creates
+    PaymentProcessor <|.. PaymentAdapter
+    PaymentAdapter --> LegacyPaymentService : adapts
+```
 
 ## Real Senior-Level Use Cases
 

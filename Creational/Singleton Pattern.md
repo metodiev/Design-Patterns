@@ -1,4 +1,39 @@
-# Singleton Pattern 
+# Singleton Pattern
+
+## Intent
+
+Ensure that a class has only one instance and provide a global point of access to it.
+
+The Singleton pattern is useful when exactly one object is needed to coordinate actions across the system, such as a configuration manager, logging service, connection pool, or cache.
+
+## Structure
+
+```mermaid
+classDiagram
+    class Singleton {
+        -Singleton instance
+        -Singleton()
+        +getInstance() Singleton
+    }
+    class Client
+    Client ..> Singleton : calls getInstance()
+    note for Singleton "Private constructor prevents direct instantiation"
+```
+
+```mermaid
+sequenceDiagram
+    participant Client
+    participant Singleton
+    Client->>Singleton: getInstance()
+    alt instance does not exist
+        Singleton->>Singleton: new Singleton()
+        Singleton-->>Client: new instance
+    else instance already exists
+        Singleton-->>Client: existing instance
+    end
+```
+
+## Variants
 
 1. Classic GoF Singleton in Java
    a. This will give us most simple and generic version
@@ -16,96 +51,197 @@
 ## Lazy Instantiation Singleton in Java
 
 ```java
-class SingletonGof {
-  private static SingletonGoF instance = null;
+public class Singleton {
+    private static Singleton instance;
 
-  privta SingletonGof(){
-    //private constructor instantiation  
-  }
-  public static SingletonGof getInstance() {
-    if(instance == null) {
-      instance = new SingletonGof();
-   }
-    return instance;
-  }
-}
-```
-
-## Eager Loading Singleton in Java
-
-```java
-class EagerSingletonGof {
-    private static final EagerSingletonGoF instance = new EagerSingletonGoF();
-
-    private EagerSingletonGof() {
-      //private constructor to prevent instantiation
+    private Singleton() {
+        // Private constructor prevents direct instantiation.
     }
 
-    public static EagerSingletonGof getInstance() {
+    public static Singleton getInstance() {
+        if (instance == null) {
+            instance = new Singleton();
+        }
         return instance;
     }
 }
 ```
 
-## Thread-safe Singleton Implementation 
+> Note: the lazy version above is not thread-safe. See the thread-safe implementations below.
+
+## Eager Loading Singleton in Java
 
 ```java
-public class SingletonThreadSafeImplementation {
-  private static final SingletonThreadSafeImplementation instance = null ;
+public class EagerSingleton {
+    private static final EagerSingleton INSTANCE = new EagerSingleton();
 
-  private SingletonThreadSafeImplementation() {
-    //private constructor
-  }
-
-  public static synchronized SingletonThreadSafeImplementation getInstance() {
-    if(instance === null){
-        instance = new SingletonThreadSafeImplementation();
+    private EagerSingleton() {
+        // Private constructor prevents instantiation.
     }
-     return instance;
-  }
 
+    public static EagerSingleton getInstance() {
+        return INSTANCE;
+    }
 }
 ```
 
-## Singleton Pattern Basic Logger implementation
+## Thread-safe Singleton Implementation
+
+The classic synchronized method makes `getInstance()` safe, at the cost of locking on every call:
 
 ```java
-class BasicLogger {
-   private PrintWriter writer;
+public class SingletonThreadSafe {
+    private static SingletonThreadSafe instance;
 
-   public BasicLogger(String fileName) throws IOException {
-      //Open the given file in append mode.
-      writer = new PrintWriter(new FileWriter(fileName, true));
-   
-   }
+    private SingletonThreadSafe() {
+        // Private constructor
+    }
 
-   public void log(String message){
-      //Decorate and write the message
-      String decorateMessage = decorate(message);
-      writer.println(decorate(message));
-      writer.println(decorateMessage);
-      writer.flush(); //Ensure the message is written immediately
-      }
-
-      private String decorate(String message) {
-         //TODO
-   }
+    public static synchronized SingletonThreadSafe getInstance() {
+        if (instance == null) {
+            instance = new SingletonThreadSafe();
+        }
+        return instance;
+    }
 }
 ```
 
-let's define the decorate class first 
+### Double-Checked Locking
+
+Double-checked locking avoids taking the lock once the instance has been initialized:
 
 ```java
-private String decorate(String message) {
-   try{
-      //Decorate the message with the computer name. current time, and the original
-     String computerName = InetAddress.getLocalHost.getHostName();
-     LocalDateTime now = LocalDateTime.now();
-     return String.format("[%s] [%s] %s", computerName, now, message);
-      } catch (IOEception e) {
-      //Fallback if hostname can't be resolved
-      LocalDateTime now = LocalDateTime.now();
-      return String.format("[Unknown Host] [%s]", now, message);
-   }
+public class DoubleCheckedSingleton {
+    private static volatile DoubleCheckedSingleton instance;
+
+    private DoubleCheckedSingleton() {
+        // Private constructor
+    }
+
+    public static DoubleCheckedSingleton getInstance() {
+        if (instance == null) {
+            synchronized (DoubleCheckedSingleton.class) {
+                if (instance == null) {
+                    instance = new DoubleCheckedSingleton();
+                }
+            }
+        }
+        return instance;
+    }
 }
 ```
+
+The `volatile` keyword is required so that other threads see the fully constructed object.
+
+### Initialization-on-Demand Holder
+
+This version is lazy, thread-safe, and does not require synchronization:
+
+```java
+public class HolderSingleton {
+    private HolderSingleton() {
+        // Private constructor
+    }
+
+    private static class Holder {
+        private static final HolderSingleton INSTANCE = new HolderSingleton();
+    }
+
+    public static HolderSingleton getInstance() {
+        return Holder.INSTANCE;
+    }
+}
+```
+
+### Enum Singleton
+
+An enum singleton is concise and protects against reflection and serialization attacks:
+
+```java
+public enum EnumSingleton {
+    INSTANCE;
+
+    public void doSomething() {
+        // Business logic
+    }
+}
+```
+
+```mermaid
+flowchart TD
+    A["Need a Singleton?"] --> B{"Eager initialization acceptable?"}
+    B -->|Yes| C["EagerSingleton"]
+    B -->|No| D{"Need protection from reflection and serialization?"}
+    D -->|Yes| E["EnumSingleton"]
+    D -->|No| F{"Lazy and thread-safe?"}
+    F -->|Yes| G["Initialization-on-Demand Holder or double-checked locking"]
+    F -->|No| H["LazySingleton (single-threaded only)"]
+```
+
+## Singleton Pattern Basic Logger Implementation
+
+A logger is a good real-world Singleton candidate: all parts of the application should write to the same configured log destination.
+
+```java
+import java.io.FileWriter;
+import java.io.IOException;
+import java.io.PrintWriter;
+import java.net.InetAddress;
+import java.time.LocalDateTime;
+
+public final class BasicLogger {
+    private static final BasicLogger INSTANCE = new BasicLogger("application.log");
+
+    private final PrintWriter writer;
+
+    private BasicLogger(String fileName) {
+        try {
+            // Open the given file in append mode.
+            this.writer = new PrintWriter(new FileWriter(fileName, true));
+        } catch (IOException e) {
+            throw new ExceptionInInitializerError(e);
+        }
+    }
+
+    public static BasicLogger getInstance() {
+        return INSTANCE;
+    }
+
+    public synchronized void log(String message) {
+        writer.println(decorate(message));
+        writer.flush(); // Ensure the message is written immediately.
+    }
+
+    private String decorate(String message) {
+        try {
+            String computerName = InetAddress.getLocalHost().getHostName();
+            LocalDateTime now = LocalDateTime.now();
+            return String.format("[%s] [%s] %s", computerName, now, message);
+        } catch (IOException e) {
+            // Fallback if hostname can't be resolved.
+            LocalDateTime now = LocalDateTime.now();
+            return String.format("[Unknown Host] [%s] %s", now, message);
+        }
+    }
+}
+```
+
+```mermaid
+classDiagram
+    class BasicLogger {
+        -BasicLogger INSTANCE
+        -PrintWriter writer
+        -BasicLogger(String fileName)
+        +getInstance() BasicLogger
+        +log(String message) void
+        -decorate(String message) String
+    }
+    class Client
+    Client ..> BasicLogger : getInstance().log(message)
+```
+
+## Related Patterns
+
+- **Abstract Factory**, **Builder**, and **Factory Method** also control object creation, but they focus on creating families or representations rather than a single shared instance.
+- **Facade** objects are often implemented as Singletons when a single access point to a subsystem is needed.
+- Be careful with global state and testability: consider dependency injection where possible.
